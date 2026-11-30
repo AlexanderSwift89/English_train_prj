@@ -1,0 +1,32 @@
+Темы которые нужно освоить в рамках учебного проекта:
+	1. Промптинг:
+		- chatPromptTemplate и техника COT (longChain)
+		- fewShotPromptTemplate и соответсвующий метод
+		
+	2. Раздел LongChain 
+		- Chain и LCEL (Long Chain Expression Language) синтаксис LangChain
+		- inMemoryChatMessageHistory - память в LangChain + испольняемый объект RunnableWithMessageHistory
+		- LLM и инструменты (вызов инструментов по API для решения той или иной поставленной задачи)
+		
+	3. RAG (LLM и пользовательская база знаний)
+		3.1 RAG c пользовательской базой знаний
+			- метод DirectyLoader
+			- Embedding models + vector stores + retrievers
+			- гибридный поиск:
+				- лексический (ключевой) поиск (BM25)
+				- семантический (векторный) поиск (DenseVector)
+				- технический поиск в RAG (Advanced RAG):
+					- pre-retrieval - обрабатывает сырой запрос пользователя для выполнения более точного запроса к базе
+					- post-retrieval - обработка после выдачи результата
+		3.2 Групповая работа с агентами:
+			- ReAct и Structured Chat агенты
+			- Self-ask агент и память
+			- RAG и SQL агенты (и еще super agent)
+			- LangServe - деплой агентов
+		3.3 техника Self Consistency, Generated knowledge prompting, Tree of Thoughts
+	4. Fine-tuning языковых моделей на своих данных 
+		- Файнтюнинг LLM
+		- Instruction fine-tuning
+		- Мотивация файнтюна (тонкой настройки)
+		- Подготовка датасета
+		- Запуск файнтюнинга
