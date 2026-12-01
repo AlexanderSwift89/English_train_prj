@@ -1,0 +1,34 @@
+# Секреты и окружение
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node (для этапа frontend)
+node_modules/
+dist/
+.vite/
+
+# Данные и модели
+data/
+models/
+*.bin
+*.pt
+
+# IDE / OS
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+
+# Логи
+logs/
+*.log
