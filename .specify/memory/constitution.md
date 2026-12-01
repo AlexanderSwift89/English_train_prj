@@ -1,50 +1,94 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+SYNC IMPACT REPORT (временный блок для ревью человеком; удалить перед коммитом)
+- Version change: нератифицированный шаблон → 1.0.0 (первичное принятие конституции).
+- Modified principles: нет — все восемь принципов приняты впервые.
+- Added sections: Core Principles (8 принципов), Технологические ограничения,
+  Процесс разработки и критерии качества, Governance.
+- Removed sections: нет.
+- Deferred TODOs: нет.
+-->
+
+# Конституция проекта «Личный AI-преподаватель по английскому»
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Локальность и приватность данных
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+- Контур проекта разворачивается целиком локально (Docker Compose, `infra/docker-compose.yml`) и не требует внешней инфраструктуры.
+- Данные пользователя (текст диалогов, аудио, история, профиль обучения) не передаются ни в какие внешние сервисы.
+- Единственное исключение — официальные API LLM DeepSeek и GigaChat: наружу уходит только текст запроса к модели, минимально необходимый для генерации ответа.
+- STT/TTS, RAG и базы данных работают только локально.
+- Rationale: учебный проект личного использования; приватность — неустранимое требование, нарушение принципа блокирует приёмку фичи.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### II. Единый стек: Python 3.12 + LangChain (LCEL)
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+- Backend пишется на Python 3.12 с FastAPI и LangServe.
+- Вся бизнес-логика реализуется как цепочки/агенты LCEL и размещается в `backend/app/agent` и `backend/app/llm`; логика в обработчиках эндпоинтов не допускается.
+- Цепочки обязаны быть декларативными (композиция через оператор `|`), переиспользуемыми; каждый компонент цепочки тестируется независимо.
+- Rationale: единая модель композиции упрощает трассировку, тестирование и смену провайдера LLM.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### III. Мультипровайдерность LLM с выбором в UI
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+- Поддерживаются два провайдера: DeepSeek (`deepseek-chat`) и GigaChat.
+- Провайдер выбирается пользователем в интерфейсе и передаётся в запрос как параметр; backend не хранит выбор глобально и не навязывает провайдер в обход UI.
+- Цепочки не зависят от конкретного провайдера: смена провайдера — это конфигурация, а не изменение кода цепочек.
+- Ключи обоих провайдеров настраиваются только через `.env`.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### IV. Локальный голос и обязательный текст
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+- Распознавание речи (STT) и синтез речи (TTS) выполняются только локальными моделями; облачные голосовые API не используются.
+- Каждый ответ бота обязан дублироваться текстом в UI, независимо от того, озвучен ли он.
+- Голосовой контур — дополнительный канал, а не замена текста: при недоступности STT/TTS диалог обязан оставаться полностью рабочим в текстовом режиме.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### V. Двухуровневая память
+
+- Short-term: в контекст модели включаются последние 5–7 реплик диалога; размер окна задаётся конфигурацией (по умолчанию 7).
+- Long-term: история диалогов доступна через семантический поиск RAG (Qdrant, гибридный поиск: векторы + BM25).
+- Память хранится только локально: Postgres — история диалогов, Qdrant — поисковые индексы.
+
+### VI. Педагогическое качество обратной связи
+
+- Каждое исправление ошибки ученика обязано содержать три части: (1) правильный вариант, (2) краткое объяснение правила, (3) пример корректного употребления.
+- Ответы вида «только исправление» без объяснения и примера не допускаются.
+- Требование проверяется автоматически: тесты цепочек обязаны содержать кейс «ошибка ученика → объяснение правила + пример».
+
+### VII. Spec-Driven Development (SDD)
+
+- Любое изменение функциональности сначала фиксируется в артефактах Spec Kit (`specs/spec.md`, `specs/plan.md`, `specs/tasks.md`) и только затем реализуется в коде.
+- Порядок цикла: `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement` → `/speckit-analyze`.
+- Артефакты и код версионируются в Git; формат коммитов — `type: краткое описание` (init, sd, feat, fix, docs).
+- Работа без обновлённых артефактов и без тестов не считается завершённой.
+
+### VIII. Наблюдаемость
+
+- Каждый прогон цепочки обязан быть трассируемым через Langfuse (self-hosted).
+- Логи — структурные JSON через structlog (событие, контекст, латентность), а не свободный текст.
+- Для каждого этапа конвейера (STT → LLM → TTS → RAG) собираются метрики латентности.
+- Диагностика проблемы производительности обязана сводиться к конкретному этапу без добавления временного логирования.
+
+## Технологические ограничения
+
+- Стек backend: Python 3.12, FastAPI, LangChain (LCEL), LangServe; зависимости управляются через `uv` в `backend/pyproject.toml`.
+- Хранилища: Postgres 16 (проектная БД), Qdrant (векторный + BM25 поиск).
+- Frontend: React/Vite.
+- Наблюдаемость: Langfuse self-hosted, structlog.
+- LLM: только DeepSeek и GigaChat через официальные API.
+- Голос: только локальные STT/TTS-модели.
+- Секреты: только в `.env`; коммит `.env` запрещён, образец переменных — `.env.example`.
+- Языки: документация и общение — русский; код, идентификаторы и коммиты — английский.
+
+## Процесс разработки и критерии качества
+
+- Код без тестов не считается завершённым; unit-тесты — в `backend/tests/`.
+- Интеграционные проверки обязательны для: смены провайдера LLM, RAG-поиска, голосового пайплайна, формата педагогической обратной связи.
+- Критерии приёмки фичи: тесты зелёные, артефакты Spec Kit обновлены и согласованы, принципы конституции не нарушены, коммит соответствует формату.
+- Соответствие конституции проверяется на этапе `/speckit-analyze` и при ревью изменений.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+- Конституция имеет приоритет над всеми остальными документами проекта (включая AGENTS.md); противоречия устраняются правкой нижестоящих документов, а не обходом конституции.
+- Изменения вносятся только через `/speckit-constitution` с обоснованием и инкрементом версии по semver: MAJOR — удаление или переопределение принципа; MINOR — новый принцип или существенное расширение; PATCH — уточнения формулировок.
+- Каждое изменение фичи обязано проходить ревью соответствия принципам — на этапе `/speckit-analyze` и при code review.
+- AGENTS.md остаётся оперативным руководством для агентов и не может отменять принципы конституции.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
